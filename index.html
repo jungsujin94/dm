@@ -290,7 +290,7 @@ section h3 { font-family: var(--display); font-size: 24px; line-height: 30px; fo
   </div>
 
   <div class="sheet-actions">
-    <button class="btn" type="submit" id="saveBtn">저장</button>
+    <button class="btn" type="submit" id="saveBtn">실행</button>
     <button class="btn danger" type="button" id="deleteBtn">삭제</button>
   </div>
 </form>
@@ -510,7 +510,7 @@ $("sheet").addEventListener("submit", async (e) => {
     enabled: $("edEnabled").checked,
     createdAt: prev?.createdAt, // keep the original start time; older comments are never DMed
   };
-  await saveRules(rules.filter((r) => r.mediaId !== editing.id).concat(rule), "저장했어요 ✓");
+  await saveRules(rules.filter((r) => r.mediaId !== editing.id).concat(rule), rule.enabled ? "자동 DM 실행 중이에요 ✓" : "저장했어요 (꺼짐)");
 });
 
 $("deleteBtn").onclick = async () => {
