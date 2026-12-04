@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>hachizip · Auto-DM</title>
+<style>
+  :root {
+    --brand: #B0703C;
+    --brand-soft: #F6EDE4;
+    --line: #DBDBDB;
+    --ink: #262626;
+    --muted: #737373;
+    --bg: #FAFAFA;
+    --ok: #2E7D4F;
+    --err: #C0392B;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", Roboto, sans-serif;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 20px 80px; }
+
+  /* Login */
+  #login { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+  .login-card {
+    width: 100%; max-width: 340px; background: #fff; border: 1px solid var(--line);
+    border-radius: 12px; padding: 36px 28px; text-align: center;
+  }
+  .login-card h1 { font-size: 22px; margin: 0 0 4px; }
+  .login-card p { color: var(--muted); margin: 0 0 24px; font-size: 14px; }
+  .login-card input { width: 100%; margin-bottom: 10px; }
+  .login-card .error { min-height: 20px; }
+
+  input[type=password], input[type=text], textarea {
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: #fff; width: 100%;
+  }
+  input:focus, textarea:focus { outline: none; border-color: var(--brand); }
+  textarea { resize: vertical; min-height: 120px; }
+  .btn {
+    border: 0; border-radius: 8px; padding: 10px 16px; font-weight: 600; cursor: pointer;
+    background: var(--brand); color: #fff;
+  }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .btn.full { width: 100%; }
+  .error { color: var(--err); font-size: 13px; }
+
+  /* Header */
+  header {
+    position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--line);
+  }
+  header .wrap { display: flex; align-items: center; gap: 12px; height: 60px; padding-bottom: 0; }
+  header h1 { font-size: 18px; margin: 0; flex: 1; }
+  header h1 span { color: var(--brand); }
+  .status { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+  .dot.on { background: var(--ok); } .dot.off { background: var(--err); }
+
+  section { margin-top: 32px; }
+  section h2 { font-size: 16px; margin: 0 0 4px; }
+  section .sub { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+
+  /* Reel grid */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .reel {
+    position: relative; background: #fff; border: 1px solid var(--line); border-radius: 10px;
+    overflow: hidden; cursor: pointer; text-align: left; padding: 0;
+  }
+  .reel:hover { border-color: var(--brand); }
+  .reel img { width: 100%; aspect-ratio: 9/16; object-fit: cover; display: block; background: #eee; }
+  .reel .cap {
+    padding: 8px 10px; font-size: 12px; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .badge {
+    position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 700; padding: 3px 8px;
+    border-radius: 999px; background: var(--brand); color: #fff;
+  }
+  .badge.paused { background: rgba(0,0,0,.55); }
+  .more { margin-top: 16px; text-align: center; }
+
+  /* Active rules list */
+  .rules { background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+  .rule { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-top: 1px solid var(--line); cursor: pointer; }
+  .rule:first-child { border-top: 0; }
+  .rule:hover { background: var(--bg); }
+  .rule img { width: 44px; height: 60px; object-fit: cover; border-radius: 6px; background: #eee; flex: none; }
+  .rule .body { flex: 1; min-width: 0; }
+  .rule .t { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rule .m { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-weight: 600; flex: none; }
+  .pill.paused { background: #eee; color: var(--muted); }
+  .grid .empty { grid-column: 1 / -1; }
+  .empty { padding: 24px; text-align: center; color: var(--muted); font-size: 14px; }
+
+  /* Log */
+  .log { background: #fff; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+  .log-row { display: grid; grid-template-columns: 110px 70px 1fr; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); }
+  .log-row:first-child { border-top: 0; }
+  .log-row .when { color: var(--muted); }
+  .log-row .kind.sent { color: var(--ok); font-weight: 600; }
+  .log-row .kind.error { color: var(--err); font-weight: 600; }
+  .log-row .kind.skipped { color: var(--muted); }
+  .log-row .what { min-width: 0; overflow-wrap: anywhere; }
+
+  /* Editor sheet */
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: none; z-index: 10; }
+  .scrim.open { display: block; }
+  .sheet {
+    position: fixed; z-index: 11; background: #fff; display: none;
+    right: 0; top: 0; bottom: 0; width: min(440px, 100%); overflow-y: auto;
+    border-left: 1px solid var(--line); padding: 20px 22px 28px;
+  }
+  .sheet.open { display: block; }
+  .sheet-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 20px; }
+  .sheet-head img { width: 72px; aspect-ratio: 9/16; object-fit: cover; border-radius: 8px; background: #eee; flex: none; }
+  .sheet-head .cap { font-size: 13px; color: var(--muted); max-height: 7.5em; overflow: hidden; }
+  .sheet-head a { font-size: 13px; color: var(--brand); }
+  .close { margin-left: auto; background: none; border: 0; font-size: 22px; line-height: 1; cursor: pointer; color: var(--muted); }
+  .field { margin-bottom: 18px; }
+  .field label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+  .field .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .count { float: right; font-weight: 400; color: var(--muted); font-size: 12px; }
+  .toggle { display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; font-size: 14px; }
+  .toggle input { width: 18px; height: 18px; accent-color: var(--brand); }
+  .preview {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 14px;
+    margin-bottom: 20px;
+  }
+  .bubble {
+    background: #EFEFEF; border-radius: 18px; padding: 9px 13px; max-width: 85%;
+    white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px;
+  }
+  .preview .who { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .sheet-actions { display: flex; gap: 8px; }
+  .sheet-actions .btn:first-child { flex: 1; }
+  .btn.danger { background: transparent; color: var(--err); border: 1px solid var(--line); }
+
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff;
+    padding: 10px 16px; border-radius: 8px; font-size: 14px; z-index: 20; display: none;
+  }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <form class="login-card" id="loginForm">
+    <h1>Auto-DM</h1>
+    <p>@hachizip settings</p>
+    <input type="password" id="pw" placeholder="Password" autocomplete="current-password" required>
+    <div class="error" id="loginErr"></div>
+    <button class="btn full" type="submit">Log in</button>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <div class="wrap">
+      <h1><span>hachizip</span> Auto-DM</h1>
+      <div class="status"><span class="dot" id="dot"></span><span id="statusText">Checking…</span></div>
+      <button class="btn ghost" id="logout">Log out</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <section>
+      <h2>Active auto-DMs</h2>
+      <p class="sub">Reels that send a DM when someone comments.</p>
+      <div class="rules" id="rules"></div>
+    </section>
+
+    <section>
+      <h2>Your posts</h2>
+      <p class="sub">Tap a reel to set up its DM.</p>
+      <div class="grid" id="grid"></div>
+      <div class="more"><button class="btn ghost" id="moreBtn" hidden>Load more</button></div>
+    </section>
+
+    <section>
+      <h2>Recent activity <button class="btn ghost" id="refreshLog" style="padding:4px 10px;font-size:12px;margin-left:6px">Refresh</button></h2>
+      <p class="sub">The last 100 comments the system handled.</p>
+      <div class="log" id="log"></div>
+    </section>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<form class="sheet" id="sheet">
+  <div class="sheet-head">
+    <img id="edThumb" alt="">
+    <div>
+      <div class="cap" id="edCap"></div>
+      <a id="edLink" target="_blank" rel="noopener">Open on Instagram ↗</a>
+    </div>
+    <button class="close" type="button" id="closeSheet" aria-label="Close">×</button>
+  </div>
+
+  <div class="field">
+    <label class="toggle"><input type="checkbox" id="edEnabled"> Auto-DM is on for this reel</label>
+  </div>
+
+  <div class="field">
+    <label for="edKeywords">Trigger keywords</label>
+    <input type="text" id="edKeywords" placeholder="e.g. 링크, link, 정보">
+    <div class="hint">Separate with commas. Leave empty to DM <b>everyone</b> who comments.</div>
+  </div>
+
+  <div class="field">
+    <label for="edMessage">DM message <span class="count" id="edCount">0 / 1000</span></label>
+    <textarea id="edMessage" maxlength="1000" placeholder="안녕하세요! 릴스에 나온 제품 링크예요 👉 https://sujinjung.com/hachizip/" required></textarea>
+    <div class="hint">Links in the message can be tapped in Instagram DMs.</div>
+  </div>
+
+  <div class="field">
+    <label for="edReply">Public reply to the comment <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+    <input type="text" id="edReply" maxlength="300" placeholder="DM으로 보내드렸어요 💌">
+  </div>
+
+  <div class="preview">
+    <div class="who">What they'll receive</div>
+    <div class="bubble" id="edPreview"></div>
+  </div>
+
+  <div class="sheet-actions">
+    <button class="btn" type="submit" id="saveBtn">Save</button>
+    <button class="btn danger" type="button" id="deleteBtn">Remove</button>
+  </div>
+</form>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ← After deploying the worker, put its URL here.
+const API = new URLSearchParams(location.search).get("api") || "https://hachizip-dm.REPLACE.workers.dev";
+
+const $ = (id) => document.getElementById(id);
+let token = localStorage.getItem("dm_token");
+let rules = [];
+let media = [];
+let nextCursor = null;
+let editing = null; // the media item being edited
+
+/* ---- API ---- */
+async function call(path, opts = {}) {
+  const res = await fetch(API + "/api" + path, {
+    ...opts,
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
+  });
+  if (res.status === 401 && path !== "/login") { logout(); throw new Error("Session expired"); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Request failed");
+  return data;
+}
+
+/* ---- Login ---- */
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("loginErr").textContent = "";
+  try {
+    const r = await call("/login", { method: "POST", body: JSON.stringify({ password: $("pw").value }) });
+    token = r.token;
+    localStorage.setItem("dm_token", token);
+    $("pw").value = "";
+    start();
+  } catch (err) {
+    $("loginErr").textContent = err.message;
+  }
+});
+
+function logout() {
+  token = null;
+  localStorage.removeItem("dm_token");
+  $("app").hidden = true;
+  $("login").hidden = false;
+}
+$("logout").onclick = logout;
+
+/* ---- Load ---- */
+async function start() {
+  $("login").hidden = true;
+  $("app").hidden = false;
+  loadStatus();
+  try {
+    rules = await call("/rules");
+  } catch { return; }
+  renderRules();
+  loadMedia();
+  loadLog();
+}
+
+async function loadStatus() {
+  try {
+    const s = await call("/status");
+    $("dot").className = "dot " + (s.connected ? "on" : "off");
+    $("statusText").textContent = s.connected ? "Connected as @" + s.username : "Not connected: " + (s.error || "");
+  } catch {
+    $("dot").className = "dot off";
+    $("statusText").textContent = "Can't reach server";
+  }
+}
+
+async function loadMedia(after) {
+  $("moreBtn").hidden = true;
+  try {
+    const r = await call("/media" + (after ? "?after=" + encodeURIComponent(after) : ""));
+    media = after ? media.concat(r.items) : r.items;
+    nextCursor = r.next;
+    renderGrid();
+    renderRules(); // refresh thumbnails in the rules list
+  } catch (err) {
+    $("grid").innerHTML = '<div class="empty">Could not load posts: ' + esc(err.message) + "</div>";
+  }
+}
+$("moreBtn").onclick = () => loadMedia(nextCursor);
+
+async function loadLog() {
+  try {
+    const items = await call("/log");
+    $("log").innerHTML = items.length
+      ? items.map(logRow).join("")
+      : '<div class="empty">Nothing yet. Activity shows up here once people comment.</div>';
+  } catch {}
+}
+$("refreshLog").onclick = loadLog;
+
+function logRow(i) {
+  const when = new Date(i.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const label = { sent: "Sent", skipped: "Skipped", error: "Error" }[i.type] || i.type;
+  let what = "";
+  if (i.user) what += "<b>@" + esc(i.user) + "</b> ";
+  if (i.text) what += "“" + esc(i.text) + "” ";
+  if (i.type === "sent" && i.replied) what += "· replied publicly";
+  if (i.reason) what += "· " + esc(i.reason);
+  if (i.detail) what += esc(i.detail);
+  return '<div class="log-row"><span class="when">' + when + '</span><span class="kind ' + esc(i.type) + '">' + label + '</span><span class="what">' + what + "</span></div>";
+}
+
+/* ---- Render ---- */
+const thumbOf = (m) => (m && (m.thumbnail_url || (m.media_type === "IMAGE" ? m.media_url : ""))) || "";
+const ruleFor = (id) => rules.find((r) => r.mediaId === id);
+
+function renderGrid() {
+  $("grid").innerHTML = media.length ? media.map((m) => {
+    const r = ruleFor(m.id);
+    const badge = r ? '<span class="badge' + (r.enabled ? "" : " paused") + '">' + (r.enabled ? "DM on" : "Paused") + "</span>" : "";
+    return '<button class="reel" data-id="' + esc(m.id) + '">' + badge +
+      '<img loading="lazy" src="' + esc(thumbOf(m)) + '" alt="">' +
+      '<div class="cap">' + esc(firstLine(m.caption) || (m.media_product_type === "REELS" ? "Reel" : "Post")) + "</div></button>";
+  }).join("") : '<div class="empty">No posts found.</div>';
+  $("moreBtn").hidden = !nextCursor;
+  $("grid").querySelectorAll(".reel").forEach((el) => (el.onclick = () => openEditor(el.dataset.id)));
+}
+
+function renderRules() {
+  $("rules").innerHTML = rules.length ? rules.map((r) => {
+    const m = media.find((x) => x.id === r.mediaId);
+    const kw = r.keywords.length ? "Keywords: " + r.keywords.join(", ") : "Any comment";
+    return '<div class="rule" data-id="' + esc(r.mediaId) + '">' +
+      '<img src="' + esc(thumbOf(m)) + '" alt="">' +
+      '<div class="body"><div class="t">' + esc(firstLine(r.caption) || "Reel") + "</div>" +
+      '<div class="m">' + esc(kw) + " → " + esc(r.message) + "</div></div>" +
+      '<span class="pill' + (r.enabled ? "" : " paused") + '">' + (r.enabled ? "On" : "Paused") + "</span></div>";
+  }).join("") : '<div class="empty">No auto-DMs yet. Pick a reel below to set one up.</div>';
+  $("rules").querySelectorAll(".rule").forEach((el) => (el.onclick = () => openEditor(el.dataset.id)));
+}
+
+/* ---- Editor ---- */
+function openEditor(id) {
+  const r = ruleFor(id);
+  const m = media.find((x) => x.id === id) || { id, caption: r?.caption, permalink: r?.permalink };
+  editing = m;
+  $("edThumb").src = thumbOf(m);
+  $("edCap").textContent = m.caption || "";
+  $("edLink").href = m.permalink || r?.permalink || "#";
+  $("edEnabled").checked = r ? r.enabled : true;
+  $("edKeywords").value = r ? r.keywords.join(", ") : "";
+  $("edMessage").value = r ? r.message : "";
+  $("edReply").value = r ? r.publicReply : "";
+  $("deleteBtn").hidden = !r;
+  updatePreview();
+  $("scrim").classList.add("open");
+  $("sheet").classList.add("open");
+  $("edMessage").focus();
+}
+function closeEditor() {
+  $("scrim").classList.remove("open");
+  $("sheet").classList.remove("open");
+  editing = null;
+}
+$("closeSheet").onclick = closeEditor;
+$("scrim").onclick = closeEditor;
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeEditor(); });
+
+function updatePreview() {
+  const v = $("edMessage").value;
+  $("edCount").textContent = v.length + " / 1000";
+  $("edPreview").textContent = v || "Your message will appear here.";
+}
+$("edMessage").addEventListener("input", updatePreview);
+
+$("sheet").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!editing) return;
+  const rule = {
+    mediaId: editing.id,
+    permalink: editing.permalink || "",
+    caption: editing.caption || "",
+    keywords: $("edKeywords").value.split(",").map((s) => s.trim()).filter(Boolean),
+    message: $("edMessage").value.trim(),
+    publicReply: $("edReply").value.trim(),
+    enabled: $("edEnabled").checked,
+  };
+  await saveRules(rules.filter((r) => r.mediaId !== editing.id).concat(rule), "Saved");
+});
+
+$("deleteBtn").onclick = async () => {
+  if (!editing) return;
+  await saveRules(rules.filter((r) => r.mediaId !== editing.id), "Removed");
+};
+
+async function saveRules(next, msg) {
+  $("saveBtn").disabled = true;
+  try {
+    rules = await call("/rules", { method: "PUT", body: JSON.stringify(next) });
+    renderRules();
+    renderGrid();
+    closeEditor();
+    toast(msg);
+  } catch (err) {
+    toast("Error: " + err.message);
+  } finally {
+    $("saveBtn").disabled = false;
+  }
+}
+
+/* ---- Utils ---- */
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+const firstLine = (s) => String(s || "").split("\n")[0].slice(0, 80);
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => (t.style.display = "none"), 2200);
+}
+
+if (token) start();
+</script>
+</body>
+</html>
