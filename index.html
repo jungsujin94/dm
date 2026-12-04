@@ -281,6 +281,7 @@ section h3 { font-family: var(--display); font-size: 24px; line-height: 30px; fo
   <div class="field">
     <label for="edReply">Public reply to the comment <span class="opt">(optional)</span></label>
     <input type="text" id="edReply" maxlength="300" placeholder="DM으로 보내드렸어요 💌">
+    <div class="hint">Grey text is an example. Press <b>Tab</b> in an empty box to use it.</div>
   </div>
 
   <div class="preview">
@@ -482,6 +483,18 @@ function updatePreview() {
   $("edPreview").textContent = v || "Your message will appear here.";
 }
 $("edMessage").addEventListener("input", updatePreview);
+
+// Tab in an empty box fills in the grey example text (Tab again moves on as usual).
+["edKeywords", "edMessage", "edReply"].forEach((id) => {
+  const el = $(id);
+  el.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab" || e.shiftKey || e.isComposing || el.value) return;
+    e.preventDefault();
+    el.value = el.placeholder.replace(/^e\.g\.\s*/, "");
+    el.setSelectionRange(el.value.length, el.value.length);
+    el.dispatchEvent(new Event("input"));
+  });
+});
 
 $("sheet").addEventListener("submit", async (e) => {
   e.preventDefault();
