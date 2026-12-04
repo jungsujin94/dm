@@ -90,12 +90,9 @@ header { position: sticky; top: 12px; z-index: 5; max-width: 1000px; margin: 12p
 .dot.off { background: var(--err); }
 @keyframes pulse { 50% { box-shadow: 0 0 0 7px rgba(31,138,76,0); } }
 
-.hero { padding: 44px 4px 8px; }
-.hero h2 { font-family: var(--display); font-size: 44px; line-height: 50px; font-weight: 800; letter-spacing: -.035em; }
-.hero h2 em { font-style: normal; background: linear-gradient(90deg, var(--accent), var(--deep)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.hero p { margin-top: 10px; font-size: 17px; line-height: 27px; color: var(--text-2); max-width: 560px; }
 
 section { margin-top: 40px; }
+.wrap > section:first-child { margin-top: 32px; }
 .sec-head { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 14px; padding: 0 4px; }
 .sec-head > div { flex: 1; }
 section h3 { font-family: var(--display); font-size: 24px; line-height: 30px; font-weight: 800; letter-spacing: -.025em; }
@@ -189,7 +186,6 @@ section h3 { font-family: var(--display); font-size: 24px; line-height: 30px; fo
 .toast.show { transform: translate(-50%, 0); opacity: 1; }
 
 @media (max-width: 600px) {
-  .hero h2 { font-size: 34px; line-height: 40px; }
   .bar { padding-left: 16px; }
   .bar h1 { font-size: 18px; }
   .status span#statusText { display: none; }
@@ -225,11 +221,6 @@ section h3 { font-family: var(--display); font-size: 24px; line-height: 30px; fo
   </header>
 
   <div class="wrap">
-    <div class="hero">
-      <h2>Comment in,<br><em>DM out.</em></h2>
-      <p>Pick a reel and write a message. Anyone who comments on that reel gets it in their DMs automatically.</p>
-    </div>
-
     <section>
       <div class="sec-head"><div>
         <h3>Active auto-DMs<span class="count-chip" id="ruleCount" hidden></span></h3>
@@ -263,7 +254,7 @@ section h3 { font-family: var(--display); font-size: 24px; line-height: 30px; fo
 <div class="scrim" id="scrim"></div>
 <form class="sheet glass" id="sheet" aria-label="Edit auto-DM">
   <div class="sheet-head">
-    <img id="edThumb" alt="">
+    <img id="edThumb" alt="" onerror="this.style.visibility='hidden'" onload="this.style.visibility=''">
     <div>
       <div class="cap" id="edCap"></div>
       <a id="edLink" target="_blank" rel="noopener">Open on Instagram ↗</a>
@@ -422,7 +413,8 @@ function logRow(i) {
 }
 
 /* ---- Render ---- */
-const thumbOf = (m) => (m && (m.thumbnail_url || (m.media_type === "IMAGE" ? m.media_url : ""))) || "";
+window.noImg = (el) => (el.style.visibility = "hidden");
+const thumbOf = (m) => (m && (m.thumbnail_url || (m.media_type !== "VIDEO" ? m.media_url : ""))) || "";
 const ruleFor = (id) => rules.find((r) => r.mediaId === id);
 
 function renderGrid() {
@@ -430,7 +422,7 @@ function renderGrid() {
     const r = ruleFor(m.id);
     const badge = r ? '<span class="badge' + (r.enabled ? "" : " paused") + '">' + (r.enabled ? "💌 DM on" : "Paused") + "</span>" : "";
     return '<button class="reel glass" data-id="' + esc(m.id) + '">' + badge +
-      '<img loading="lazy" src="' + esc(thumbOf(m)) + '" alt="">' +
+      '<img loading="lazy" onerror="noImg(this)" src="' + esc(thumbOf(m)) + '" alt="">' +
       '<div class="cap">' + esc(firstLine(m.caption) || (m.media_product_type === "REELS" ? "Reel" : "Post")) + "</div></button>";
   }).join("") : '<div class="empty glass">No posts found.</div>';
   $("moreBtn").hidden = !nextCursor;
@@ -445,7 +437,7 @@ function renderRules() {
     const m = media.find((x) => x.id === r.mediaId);
     const kw = r.keywords.length ? r.keywords.map((k) => '<span class="kw">' + esc(k) + "</span>").join("") : '<span class="kw">Any comment</span>';
     return '<div class="rule glass" data-id="' + esc(r.mediaId) + '">' +
-      '<img src="' + esc(thumbOf(m)) + '" alt="">' +
+      '<img onerror="noImg(this)" src="' + esc(thumbOf(m)) + '" alt="">' +
       '<div class="body"><div class="t">' + esc(firstLine(r.caption) || "Reel") + "</div>" +
       '<div class="m">' + kw + " → " + esc(r.message) + "</div></div>" +
       '<span class="pill' + (r.enabled ? "" : " paused") + '">' + (r.enabled ? "On" : "Paused") + "</span></div>";
