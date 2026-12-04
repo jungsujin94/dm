@@ -297,7 +297,11 @@ section h3 { font-family: var(--display); font-size: 24px; line-height: 30px; fo
 <div class="toast" id="toast" role="status"></div>
 
 <script>
-const API = new URLSearchParams(location.search).get("api") || "https://hachizip-dm.sujinjung1994.workers.dev";
+// API location: ?api=... override, else the worker that served this page (same origin),
+// else (when the page is hosted elsewhere, e.g. sujinjung.com/dm/) this fallback URL.
+const FALLBACK_API = "https://hachizip-dm.sujinjung1994.workers.dev";
+const API = new URLSearchParams(location.search).get("api")
+  || (location.hostname.endsWith(".workers.dev") ? location.origin : FALLBACK_API);
 
 const $ = (id) => document.getElementById(id);
 let token = localStorage.getItem("dm_token");
